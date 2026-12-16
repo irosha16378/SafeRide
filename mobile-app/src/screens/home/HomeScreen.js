@@ -1,4 +1,6 @@
 import React from 'react';
+import { useFocusEffect } from '@react-navigation/native';
+import { useCallback } from 'react';   // add useCallback to your existing 'react' import instead if you have one
 import { ScrollView, View, Text, Pressable, Alert, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
@@ -10,20 +12,22 @@ import HomeHeader from '../../components/home/HomeHeader';
 import HelmetStatusCard from '../../components/home/HelmetStatusCard';
 import ReadinessCard from '../../components/home/ReadinessCard';
 import SosCard from '../../components/home/SosCard';
+import { sendSos } from '../../services/api/incidentsApi';
 
 export default function HomeScreen({ navigation }) {
   const user = useCurrentUser();
   const helmet = useHelmet();
-  const { contacts } = useContacts();
+  const { contacts, reload } = useContacts();
+  useFocusEffect(useCallback(() => { reload(); }, [reload]));
 
   // Pair Helmet → Pre-Ride Check (pair, verify internet + contact, then start the ride)
   const handlePairHelmet = () => {
-    navigation?.navigate('PreRideCheck');
+    navigation?.navigate('Ride');
   };
 
   // Start Ride also goes through the safety checks first
   const handleStartRide = () => {
-    navigation?.navigate('PreRideCheck');
+    navigation?.navigate('Ride');
   };
 
   const handleSos = () => {
@@ -32,8 +36,13 @@ export default function HomeScreen({ navigation }) {
       {
         text: 'Send SOS',
         style: 'destructive',
-        onPress: () => {
-          // TODO: call the backend SOS endpoint (POST /incidents/sos) with the current location
+        onPress: async () => {
+          try {
+            const incident = await sendSos();
+            navigation.navigate('EmergencyNotificationSent', { incidentId: incident.id, requestFix: true });
+          } catch (error) {
+            Alert.alert('SOS not confirmed', error.message);
+          }
         },
       },
     ]);
